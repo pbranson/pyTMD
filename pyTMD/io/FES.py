@@ -76,7 +76,7 @@ import numpy as np
 import xarray as xr
 import pyTMD.constituents
 import pyTMD.utilities
-from .dataset import combine_attrs, register_dataset_subaccessor
+from .dataset import close_with, combine_attrs, register_dataset_subaccessor
 
 # attempt imports
 dask = pyTMD.utilities.import_dependency("dask")
@@ -130,8 +130,8 @@ def open_mfdataset(
         (d,) = dask.compute(d)
     # merge datasets
     ds = xr.merge(d, combine_attrs=combine_attrs, compat="override")
-    # return xarray dataset
-    return ds
+    # return xarray dataset, closing every model file with it
+    return close_with(ds, *d)
 
 
 # PURPOSE: reads a FES ASCII or netCDF4 file
@@ -324,6 +324,8 @@ def open_fes_netcdf(
         tmp = xr.open_dataset(f, mask_and_scale=True, chunks=chunks)
     else:
         tmp = xr.open_dataset(input_file, mask_and_scale=True, chunks=chunks)
+    # close the file (and any gzip stream) when the output is closed
+    sources = (tmp, f) if kwargs["compressed"] else (tmp,)
     # parse model file for constituent identifier
     cons = pyTMD.constituents._parse_name(input_file.stem)
     # amplitude and phase components for different versions
@@ -360,7 +362,7 @@ def open_fes_netcdf(
     ds[cons].attrs["units"] = tmp[amp_key].attrs.get("units", "")
     ds.attrs["lineage"] = pathlib.Path(input_file).name
     # return xarray dataset
-    return ds
+    return close_with(ds, *sources)
 
 
 # PURPOSE: read FES native netCDF4 files
@@ -406,6 +408,8 @@ def open_fes_native(
         tmp = xr.open_dataset(f, mask_and_scale=True, chunks=chunks)
     else:
         tmp = xr.open_dataset(input_file, mask_and_scale=True, chunks=chunks)
+    # close the file (and any gzip stream) when the output is closed
+    sources = (tmp, f) if kwargs["compressed"] else (tmp,)
     # create output xarray dataset for file
     ds = xr.Dataset()
     # copy coordinate variables
@@ -464,7 +468,7 @@ def open_fes_native(
     if chunks is not None:
         ds = ds.unify_chunks()
     # return xarray dataset
-    return ds
+    return close_with(ds, *sources)
 
 
 # PURPOSE: FES utilities for xarray Datasets

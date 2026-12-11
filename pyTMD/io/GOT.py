@@ -80,7 +80,7 @@ import xarray as xr
 import pyTMD.version
 import pyTMD.constituents
 import pyTMD.utilities
-from .dataset import combine_attrs, register_dataset_subaccessor
+from .dataset import close_with, combine_attrs, register_dataset_subaccessor
 
 # attempt imports
 dask = pyTMD.utilities.import_dependency("dask")
@@ -130,8 +130,8 @@ def open_mfdataset(
         (d,) = dask.compute(d)
     # merge datasets
     ds = xr.merge(d, combine_attrs=combine_attrs, compat="override")
-    # return xarray dataset
-    return ds
+    # return xarray dataset, closing every model file with it
+    return close_with(ds, *d)
 
 
 # PURPOSE: reads a GOT ASCII or netCDF4 file
@@ -336,6 +336,8 @@ def open_got_netcdf(
             decode_coords=False,
             chunks=chunks,
         )
+    # close the file (and any gzip stream) when the output is closed
+    sources = (tmp, f) if kwargs["compressed"] else (tmp,)
     # check if dataset is a constituent file (or an auxiliary file)
     if "Constituent" in tmp.attrs:
         # create output xarray dataset for file
@@ -367,7 +369,7 @@ def open_got_netcdf(
     ds.attrs["group"] = tmp.attrs.get("group", "z")
     ds.attrs["lineage"] = pathlib.Path(input_file).name
     # return xarray dataset
-    return ds
+    return close_with(ds, *sources)
 
 
 # PURPOSE: GOT utilities for xarray Datasets

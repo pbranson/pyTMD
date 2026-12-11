@@ -20,6 +20,8 @@ General Attributes and Methods
 .. autoclass:: pyTMD.io.dataset.DataArray
    :members:
 
+.. autofunction:: pyTMD.io.dataset.close_with
+
 .. autofunction:: pyTMD.io.dataset.combine_attrs
 
 .. autofunction:: pyTMD.io.dataset.equivalent_attrs

@@ -67,6 +67,7 @@ import xarray as xr
 import pyTMD.version
 import pyTMD.utilities
 from .dataset import (
+    close_with,
     combine_attrs,
     register_dataset_subaccessor,
     register_datatree_subaccessor,
@@ -124,8 +125,8 @@ def open_dataset(
     ds = xr.merge([ds1, ds2], combine_attrs=combine_attrs, compat="override")
     # mask where there are invalid bathymetries
     ds = ds.where(ds.bathymetry.notnull(), None, drop=False)
-    # return xarray dataset
-    return ds
+    # return xarray dataset, closing the grid and model files with it
+    return close_with(ds, ds1, ds2)
 
 
 # PURPOSE: read a list of ATLAS netCDF4 files
@@ -163,8 +164,8 @@ def open_mfdataset(
         (d,) = dask.compute(d)
     # merge datasets
     ds = xr.merge(d, combine_attrs=combine_attrs, compat="override")
-    # return xarray dataset
-    return ds
+    # return xarray dataset, closing every model file with it
+    return close_with(ds, *d)
 
 
 def open_atlas_grid(
@@ -209,6 +210,8 @@ def open_atlas_grid(
         tmp = xr.open_dataset(f, mask_and_scale=True)
     else:
         tmp = xr.open_dataset(input_file, mask_and_scale=True)
+    # close the file (and any gzip stream) when the output is closed
+    sources = (tmp, f) if kwargs["compressed"] else (tmp,)
     # read bathymetry and coordinates for variable group
     if group == "z":
         # get bathymetry at nodes
@@ -234,7 +237,7 @@ def open_atlas_grid(
     ds.attrs["format"] = "ATLAS"
     ds.attrs["lineage"] = pathlib.Path(input_file).name
     # return xarray dataset
-    return ds
+    return close_with(ds, *sources)
 
 
 # PURPOSE: reads ATLAS netCDF4 files
@@ -283,6 +286,8 @@ def open_atlas_dataset(
         tmp = xr.open_dataset(f, mask_and_scale=True, chunks=chunks)
     else:
         tmp = xr.open_dataset(input_file, mask_and_scale=True, chunks=chunks)
+    # close the file (and any gzip stream) when the output is closed
+    sources = (tmp, f) if kwargs["compressed"] else (tmp,)
     # constituent name
     con = tmp["con"].values.astype("|S").tobytes().decode("utf-8").strip()
     if group == "z":
@@ -307,7 +312,7 @@ def open_atlas_dataset(
     ds.attrs["group"] = group.upper() if group in ("u", "v") else group
     ds.attrs["lineage"] = pathlib.Path(input_file).name
     # return xarray dataset
-    return ds
+    return close_with(ds, *sources)
 
 
 # PURPOSE: ATLAS-netcdf utilities for xarray Datasets

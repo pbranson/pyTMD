@@ -69,6 +69,7 @@ __all__ = [
     "DataTree",
     "Dataset",
     "DataArray",
+    "close_with",
     "combine_attrs",
     "equivalent_attrs",
     "isel_bounds",
@@ -1808,6 +1809,39 @@ def isel_bounds(
             y_name: slice(int(yind[0]), int(yind[-1]) + 1),
         }
     )
+
+
+def close_with(ds: xr.Dataset, *sources) -> xr.Dataset:
+    """
+    Close the sources of a ``Dataset`` when the ``Dataset`` is closed
+
+    Readers build a new ``Dataset`` from each opened file and merge
+    the results, which drops xarray's link to the files. This sets
+    that link again, so that ``ds.close()`` (or a ``with`` block)
+    closes every file opened to build ``ds``.
+
+    Parameters
+    ----------
+    ds: xarray.Dataset
+        Dataset built from the sources
+    *sources: xarray.Dataset or file object
+        Objects with a ``close`` method, closed in order.
+        This replaces the closer of ``ds``, so ``ds`` must not be
+        one of the sources.
+
+    Returns
+    -------
+    ds: xarray.Dataset
+        The input ``Dataset``
+    """
+    closers = [s.close for s in sources]
+
+    def close():
+        for closer in closers:
+            closer()
+
+    ds.set_close(close)
+    return ds
 
 
 def combine_attrs(

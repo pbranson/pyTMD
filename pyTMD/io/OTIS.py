@@ -108,6 +108,7 @@ import numpy as np
 import xarray as xr
 import pyTMD.utilities
 from .dataset import (
+    close_with,
     combine_attrs,
     register_dataset_subaccessor,
     register_datatree_subaccessor,
@@ -496,6 +497,8 @@ def open_tmd3_dataset(
         raise FileNotFoundError(f"File not found: {input_file}")
     # read the netCDF4-format tide grid file
     tmp = xr.open_dataset(input_file, mask_and_scale=True, chunks=chunks)
+    # keep the opened file to close it with the output
+    source = tmp
     # replace constituents array with names
     constituents = tmp.constituents.attrs["constituent_order"].split()
     tmp["constituents"] = constituents
@@ -528,7 +531,7 @@ def open_tmd3_dataset(
     ds.attrs["group"] = group.upper() if group in ("u", "v") else group
     ds.attrs["lineage"] = pathlib.Path(input_file).name
     # return xarray dataset
-    return ds
+    return close_with(ds, source)
 
 
 # PURPOSE: read OTIS grid files
